@@ -1,0 +1,133 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email             String    @unique @db.VarChar(255)
+  password_hash     String?   @db.Text
+  first_name        String?   @db.VarChar(100)
+  last_name         String?   @db.VarChar(100)
+  is_verified       Boolean   @default(false)
+  current_plan      String    @default("free") @db.VarChar(50)
+  total_credits     Int       @default(0)
+  used_credits      Int       @default(0)
+  refresh_token     String?   @db.Text
+  verify_token      String?   @db.VarChar(10)
+  verify_token_expires_at DateTime? @db.Timestamp(6)
+  created_at        DateTime  @default(now()) @db.Timestamp(6)
+  updated_at        DateTime  @default(now()) @updatedAt @db.Timestamp(6)
+  plan_activated_at DateTime? @db.Timestamp(6)
+  
+  scans             Scan[]
+  payments          Payment[]
+
+  @@map("users")
+}
+
+model Payment {
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id           String    @db.Uuid
+  user              User      @relation(fields: [user_id], references: [id])
+  order_id          String    @unique // Razorpay Order ID
+  payment_id        String?   @unique // Razorpay Payment ID
+  amount            Int       // Amount in smallest currency unit (paisa, cents)
+  currency          String    @db.VarChar(10)
+  status            String    @default("pending") // pending, captured, failed, refunded
+  plan_type         String    @db.VarChar(50) // single_report, agency_starter, agency_growth
+  created_at        DateTime  @default(now()) @db.Timestamp(6)
+  updated_at        DateTime  @default(now()) @updatedAt @db.Timestamp(6)
+
+  @@map("payments")
+}
+
+model WebsiteAudit {
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  domain            String    @unique @db.VarChar(255)
+  url               String    @db.Text
+  ssl_info          Json?
+  score             Int?
+  executive_summary String?   @db.Text
+  is_restricted     Boolean?  @default(false)
+  restriction_reason String?  @db.Text
+  categories        Json?     // Stored as Array of category objects
+  passed_checks     Json?     // Metadata for passing rules
+  findings_summary  Json?     // Breakdown of severity counts
+  
+  created_at        DateTime  @default(now()) @db.Timestamp(6)
+  updated_at        DateTime  @default(now()) @updatedAt @db.Timestamp(6)
+
+  scans             Scan[]
+  findings          Finding[]
+  pages             ScanPage[]
+
+  @@map("website_audits")
+}
+
+model Scan {
+  id                String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  url               String      @db.Text
+  status            String      @default("queued") // queued, crawling, rules_evaluation, preview_ready, complete, failed
+  is_paid           Boolean     @default(false)
+  
+  user_id           String      @db.Uuid
+  user              User        @relation(fields: [user_id], references: [id])
+  
+  website_audit_id  String?     @db.Uuid
+  website_audit     WebsiteAudit? @relation(fields: [website_audit_id], references: [id])
+  
+  ssl_info          Json?       // Snapshot of SSL info for this specific scan attempt
+  score             Int?
+  executive_summary String?   @db.Text
+  is_restricted     Boolean?  @default(false)
+  restriction_reason String?  @db.Text
+
+  created_at        DateTime    @default(now()) @db.Timestamp(6)
+  updated_at        DateTime    @default(now()) @updatedAt @db.Timestamp(6)
+
+  @@map("scans")
+}
+
+model ScanPage {
+  id                String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  website_audit_id  String        @db.Uuid
+  website_audit     WebsiteAudit  @relation(fields: [website_audit_id], references: [id])
+  
+  url            String   @db.Text
+  depth          Int      @default(0)
+  status_code    Int?
+  content_type   String?
+  title          String?  @db.Text
+  meta           Json?    
+  extracted_json Json?    
+  raw_html       String?  @db.Text  
+  created_at     DateTime @default(now()) @db.Timestamp(6)
+
+  @@map("scan_pages")
+}
+
+model Finding {
+  id                String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  website_audit_id  String        @db.Uuid
+  website_audit     WebsiteAudit  @relation(fields: [website_audit_id], references: [id])
+  
+  rule_id     String   @db.VarChar(100)
+  category    String   @db.VarChar(50) 
+  severity    String   @db.VarChar(20) 
+  message           String   @db.Text
+  plain_explanation String?  @db.Text 
+  why_it_matters    String?  @db.Text 
+  how_to_fix        String?  @db.Text
+  owner_plan        String?  @db.Text 
+  difficulty        String?  @db.VarChar(20) 
+  evidence          Json?    
+  frameworks        String[] @default([]) 
+  created_at        DateTime @default(now()) @db.Timestamp(6)
+
+  @@map("findings")
+}
