@@ -8,17 +8,14 @@ let issues: string[] = [];
 export const loadEnvVariables = (envPath?: string) => {
   const envFile = envPath || resolve(process.cwd(), ".env");
 
-  // if (!existsSync(envFile)) {
-  //   console.error(`Env file not found at: ${envFile}`);
-  //   return;
-  // }
+  if (existsSync(envFile)) {
+    const handle = readFileSync(envFile, "utf-8");
+    const parsed = dotenv.parse(handle);
 
-  const handle = readFileSync(envFile, "utf-8");
-  const parsed = dotenv.parse(handle);
-
-  for (const key in parsed) {
-    if (!process.env[key]) {
-      process.env[key] = parsed[key];
+    for (const key in parsed) {
+      if (!process.env[key]) {
+        process.env[key] = parsed[key];
+      }
     }
   }
 
